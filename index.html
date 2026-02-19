@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Type Free — Typing Test</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f7f9fb;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        min-height: 100vh;
+    }
+
+    .container {
+        width: 90%;
+        max-width: 850px;
+        margin-top: 40px;
+        background: white;
+        padding: 30px;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    }
+
+    h1 {
+        text-align: center;
+        margin-bottom: 10px;
+        color: #222;
+    }
+
+    .row {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 20px;
+    }
+
+    select {
+        flex: 1;
+        padding: 12px;
+        font-size: 16px;
+        border-radius: 8px;
+        border: 2px solid #ccc;
+    }
+
+    #statsBar {
+        display: flex;
+        justify-content: space-between;
+        font-size: 18px;
+        margin-bottom: 15px;
+        font-weight: bold;
+        color: #2a7ae2;
+    }
+
+    #textDisplay {
+        font-size: 20px;
+        line-height: 1.6;
+        background: #eef3f8;
+        padding: 20px;
+        border-radius: 10px;
+        min-height: 150px;
+        margin-bottom: 20px;
+    }
+
+    .correct { color: #4caf50; }
+    .incorrect { color: #e53935; text-decoration: underline; }
+
+    #inputArea {
+        width: 100%;
+        height: 120px;
+        font-size: 18px;
+        padding: 15px;
+        border-radius: 10px;
+        border: 2px solid #ccc;
+        outline: none;
+    }
+
+    #results {
+        margin-top: 25px;
+        font-size: 20px;
+        text-align: center;
+        display: none;
+    }
+
+    button {
+        width: 100%;
+        padding: 15px;
+        margin-top: 20px;
+        font-size: 18px;
+        background: #2a7ae2;
+        color: white;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: #1e5fb8;
+    }
+</style>
+</head>
+
+<body>
+<div class="container">
+    <h1>Typing Test</h1>
+
+    <div class="row">
+        <select id="difficulty">
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+            <option value="expert">Expert</option>
+        </select>
+
+        <select id="timeSelect">
+            <option value="15">15 Seconds</option>
+            <option value="30">30 Seconds</option>
+            <option value="60" selected>60 Seconds</option>
+            <option value="120">120 Seconds</option>
+        </select>
+    </div>
+
+    <div id="statsBar">
+        <div id="liveWPM">Speed: 0 WPM</div>
+        <div id="liveAccuracy">Accuracy: 100%</div>
+        <div id="liveTimer">Time: 60s</div>
+    </div>
+
+    <div id="textDisplay"></div>
+
+    <textarea id="inputArea" placeholder="Start typing to begin the test..."></textarea>
+
+    <div id="results"></div>
+
+    <button onclick="restartTest()">Restart Test</button>
+</div>
+
+<script>
+const stories = {
+    easy: [
+        "The sun rose gently over the quiet town as people began their day.",
+        "A small cat curled up on the warm windowsill, purring softly.",
+        "The breeze carried the smell of fresh bread from the bakery."
+    ],
+    medium: [
+        "She walked into the room with a sense of purpose, ready to face the day.",
+        "The old bookstore held secrets in every dusty corner, waiting to be found.",
+        "He paused for a moment, unsure whether to follow the path ahead."
+    ],
+    hard: [
+        "Innovation often emerges from moments of uncertainty, pushing boundaries forward.",
+        "The conference highlighted the importance of strategic planning and adaptability.",
+        "Complex systems require thoughtful analysis to ensure long-term sustainability."
+    ],
+    expert: [
+        "The intricacies of behavioral economics reveal how subtle biases influence decision-making.",
+        "Advanced computational models allow researchers to simulate multifaceted scenarios.",
+        "Strategic optimization requires balancing constraints, forecasting variables, and mitigating risks."
+    ]
+};
+
+let timeLeft = 60;
+let timerInterval;
+let currentText = "";
+let index = 0;
+let correctChars = 0;
+let totalChars = 0;
+
+const textDisplay = document.getElementById("textDisplay");
+const inputArea = document.getElementById("inputArea");
+const results = document.getElementById("results");
+const difficultySelect = document.getElementById("difficulty");
+const timeSelect = document.getElementById("timeSelect");
+
+const liveWPM = document.getElementById("liveWPM");
+const liveAccuracy = document.getElementById("liveAccuracy");
+const liveTimer = document.getElementById("liveTimer");
+
+function loadNewStory() {
+    const level = difficultySelect.value;
+    const pool = stories[level];
+    currentText = pool[Math.floor(Math.random() * pool.length)];
+    textDisplay.innerHTML = currentText.split("").map(char => `<span>${char}</span>`).join("");
+    index = 0;
+}
+
+function updateLiveStats() {
+    const wpm = Math.round((correctChars / 5) * (60 / parseInt(timeSelect.value)));
+    const accuracy = totalChars > 0 ? Math.round((correctChars / totalChars) * 100) : 100;
+
+    liveWPM.textContent = `Speed: ${wpm} WPM`;
+    liveAccuracy.textContent = `Accuracy: ${accuracy}%`;
+    liveTimer.textContent = `Time: ${timeLeft}s`;
+}
+
+function startTimer() {
+    timerInterval = setInterval(() => {
+        timeLeft--;
+        updateLiveStats();
+
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            inputArea.disabled = true;
+            showResults();
+        }
+    }, 1000);
+}
+
+inputArea.addEventListener("input", () => {
+    if (index === 0 && totalChars === 0) {
+        timeLeft = parseInt(timeSelect.value);
+        updateLiveStats();
+        startTimer();
+    }
+
+    const input = inputArea.value;
+    const characters = textDisplay.querySelectorAll("span");
+
+    if (index >= currentText.length) {
+        loadNewStory();
+        inputArea.value = "";
+        return;
+    }
+
+    const currentChar = characters[index];
+
+    if (input[input.length - 1] === currentText[index]) {
+        currentChar.classList.add("correct");
+        correctChars++;
+    } else {
+        currentChar.classList.add("incorrect");
+    }
+
+    index++;
+    totalChars++;
+    updateLiveStats();
+});
+
+function showResults() {
+    const wpm = Math.round((correctChars / 5) * (60 / parseInt(timeSelect.value)));
+    const accuracy = Math.round((correctChars / totalChars) * 100);
+
+    results.style.display = "block";
+    results.innerHTML = `
+        <p><strong>WPM:</strong> ${wpm}</p>
+        <p><strong>Accuracy:</strong> ${accuracy}%</p>
+    `;
+}
+
+function restartTest() {
+    clearInterval(timerInterval);
+    timeLeft = parseInt(timeSelect.value);
+    inputArea.disabled = false;
+    inputArea.value = "";
+    results.style.display = "none";
+    correctChars = 0;
+    totalChars = 0;
+    updateLiveStats();
+    loadNewStory();
+}
+
+loadNewStory();
+updateLiveStats();
+</script>
+
+</body>
+</html>
